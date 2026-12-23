@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 室內設計模型展覽館｜310 第五組原型與四大空間模組教學</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Tone.js 互動音訊引擎 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #121110;
+      color: #f5f2eb;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+    /* 玻璃擬態面板樣式 */
+    .glass-panel {
+      background: rgba(24, 22, 20, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(218, 184, 121, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .glass-btn {
+      background: rgba(38, 34, 30, 0.85);
+      border: 1px solid rgba(218, 184, 121, 0.28);
+      transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .glass-btn:hover {
+      background: rgba(218, 184, 121, 0.22);
+      border-color: rgba(218, 184, 121, 0.65);
+      transform: translateY(-1px);
+    }
+    .glass-btn:active {
+      transform: translateY(0px);
+    }
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(212, 170, 98, 0.85), rgba(168, 125, 58, 0.9));
+      color: #141210;
+      font-weight: 700;
+      border-color: #f3d59b;
+      box-shadow: 0 0 16px rgba(218, 184, 121, 0.4);
+    }
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(218, 184, 121, 0.4);
+      border-radius: 4px;
+    }
+    /* 動畫呼吸燈 */
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(218, 184, 121, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(218, 184, 121, 0); }
+    }
+    .pulse-gold {
+      animation: pulseGold 2s infinite;
+    }
+    /* 3D 人物對話氣泡 */
+    #speech-bubble {
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D 畫布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D 空間浮動人物對話氣泡 -->
+  <div id="speech-bubble" class="fixed z-20 opacity-0 transform -translate-x-1/2 -translate-y-full pointer-events-none max-w-xs">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 text-xs sm:text-sm text-amber-50 border border-amber-300/50 shadow-xl">
+      <div class="flex items-center gap-1.5 font-bold text-amber-300 mb-1">
+        <span id="bubble-role">設計師小宇</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200" id="bubble-tag">空間動線解析</span>
+      </div>
+      <p id="bubble-text" class="leading-relaxed text-stone-200">歡迎來到 310 第五組臥室模型！點擊家具或切換教學章節可查看設計細節。</p>
+    </div>
+    <div class="w-3 h-3 bg-[#181614] border-r border-b border-amber-300/50 transform rotate-45 mx-auto -mt-1.5"></div>
+  </div>
+
+  <!-- 頂部導覽列與標題 -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-3 sm:p-4 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+    <!-- 品牌與作品標題 -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 pointer-events-auto flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center text-stone-950 font-bold text-lg shadow-inner shrink-0">
+        3D
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">室內設計微縮模型館</h1>
+          <span class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">原型：310 第五組臥室</span>
+        </div>
+        <p class="text-[11px] text-stone-400 hidden md:block">桌機：拖曳旋轉 / 滾輪縮放 ｜ 手機：單指旋轉 / 雙指縮放 ｜ 點擊物件與人物可互動</p>
+      </div>
+    </div>
+
+    <!-- 右上角核心控制列：自動導覽、音效、回到全景 -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-autoplay" onclick="toggleAutoPlay()" class="glass-btn rounded-xl px-3 py-2 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 text-amber-200">
+        <span id="autoplay-icon">▶</span>
+        <span id="autoplay-text">自動導覽</span>
+      </button>
+
+      <button id="btn-audio" onclick="toggleAudio()" class="glass-btn rounded-xl px-3 py-2 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 text-stone-200" title="開啟/關閉 Tone.js 空間音效">
+        <span id="audio-icon">🔇</span>
+        <span class="hidden sm:inline" id="audio-text">開啟音效</span>
+      </button>
+
+      <button onclick="resetPanoramaView()" class="glass-btn rounded-xl px-3 py-2 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-medium flex items-center gap-1.5 text-stone-100" title="回到全景視角">
+        <span>🏛️</span>
+        <span>回到全景</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 四大室內設計模型切換列 (中上方/側邊浮動) -->
+  <nav class="fixed top-16 sm:top-20 left-3 right-3 sm:left-4 sm:right-auto z-20 pointer-events-none flex justify-center sm:justify-start">
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex items-center gap-1 overflow-x-auto max-w-full">
+      <button onclick="selectRoomModule(0)" id="mod-btn-0" class="glass-btn active rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <span>🛏️</span> <span>1. 暖金臥室原型</span>
+      </button>
+      <button onclick="selectRoomModule(1)" id="mod-btn-1" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <span>📚</span> <span>2. 機能閱讀書房</span>
+      </button>
+      <button onclick="selectRoomModule(2)" id="mod-btn-2" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <span>🛋️</span> <span>3. 北歐起居客廳</span>
+      </button>
+      <button onclick="selectRoomModule(3)" id="mod-btn-3" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <span>📐</span> <span>4. 創意手作工坊</span>
+      </button>
+      <button onclick="selectRoomModule(4)" id="mod-btn-4" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1 border-amber-400/50 text-amber-300">
+        <span>🌐</span> <span>四館全景總覽</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 左側：環境監測儀表板與機關互動面板 (可收合) -->
+  <aside id="dashboard-panel" class="fixed left-3 sm:left-4 top-28 sm:top-32 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-3.5 transition-all duration-300 hidden md:block">
+    <div class="flex items-center justify-between border-b border-stone-700/80 pb-2 mb-2.5">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <h2 class="text-xs font-bold tracking-wider uppercase text-amber-300">空間設計即時監測儀表</h2>
+      </div>
+      <span id="clock-digital" class="font-mono text-xs text-stone-300 bg-stone-900/80 px-2 py-0.5 rounded">10:08:30</span>
+    </div>
+
+    <!-- 關鍵設計指標網格 -->
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <div class="bg-stone-900/65 rounded-xl p-2 border border-stone-700/50">
+        <div class="text-[10px] text-stone-400">照明色溫 / 照度</div>
+        <div class="text-sm font-bold text-amber-200 mt-0.5" id="metric-light">3200K · 420 Lux</div>
+      </div>
+      <div class="bg-stone-900/65 rounded-xl p-2 border border-stone-700/50">
+        <div class="text-[10px] text-stone-400">空間坪效 / 動線比</div>
+        <div class="text-sm font-bold text-emerald-300 mt-0.5" id="metric-space">88.5% · 黃金三角</div>
+      </div>
+      <div class="bg-stone-900/65 rounded-xl p-2 border border-stone-700/50">
+        <div class="text-[10px] text-stone-400">比例尺 / 人體工學</div>
+        <div class="text-sm font-bold text-sky-300 mt-0.5" id="metric-scale">1:12 微縮 · 96分</div>
+      </div>
+      <div class="bg-stone-900/65 rounded-xl p-2 border border-stone-700/50">
+        <div class="text-[10px] text-stone-400">色彩黃金比例</div>
+        <div class="text-sm font-bold text-rose-200 mt-0.5" id="metric-color">60%米 : 30%木 : 10%黑</div>
+      </div>
+    </div>
+
+    <!-- 動態 Canvas 波形與聲學/照度分析圖 -->
+    <div class="bg-stone-950/80 rounded-xl p-2 border border-stone-800 mb-3">
+      <div class="flex justify-between items-center text-[10px] text-stone-400 mb-1">
+        <span>空間光影與聲學頻譜分析</span>
+        <span class="text-amber-400">LIVE TELEMETRY</span>
+      </div>
+      <canvas id="hud-waveform-canvas" width="260" height="54" class="w-full h-12 rounded"></canvas>
+    </div>
+
+    <!-- 場景互動快捷開關 -->
+    <div class="space-y-1.5">
+      <div class="text-[11px] font-semibold text-stone-300 mb-1">互動機關與光影情境測試：</div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button onclick="setLightingMode('day')" id="light-day" class="glass-btn active rounded-lg py-1.5 text-[11px] text-center">☀️ 日間自然</button>
+        <button onclick="setLightingMode('warm')" id="light-warm" class="glass-btn rounded-lg py-1.5 text-[11px] text-center">🕯️ 暖金夜燈</button>
+        <button onclick="setLightingMode('studio')" id="light-studio" class="glass-btn rounded-lg py-1.5 text-[11px] text-center">💡 設計白光</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 pt-1">
+        <button onclick="toggleAllDrawers()" class="glass-btn rounded-lg py-1.5 text-[11px] flex items-center justify-center gap-1">
+          <span>🗄️</span> <span>開合抽屜收納</span>
+        </button>
+        <button onclick="triggerClockBoost()" class="glass-btn rounded-lg py-1.5 text-[11px] flex items-center justify-center gap-1">
+          <span>⏱️</span> <span>掛鐘時間快轉</span>
+        </button>
+        <button onclick="interactCharacter()" class="glass-btn rounded-lg py-1.5 text-[11px] flex items-center justify-center gap-1 col-span-2 text-amber-200">
+          <span>🧑‍🎨</span> <span>呼叫模型人物互動與語音導覽</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右側/底部：室內設計創作教學面板 (支援收合與分頁切換) -->
+  <section id="tutorial-panel" class="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-96 z-20 glass-panel rounded-2xl p-3.5 sm:p-4 transition-all duration-300">
+    <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-300 text-[11px] font-bold border border-amber-400/30">設計教學講義</span>
+        <h3 id="tut-step-badge" class="text-xs text-stone-400">單元 1 / 4</h3>
+      </div>
+      <div class="flex items-center gap-1">
+        <button onclick="toggleMobileTools()" class="md:hidden glass-btn rounded-lg px-2 py-1 text-[11px] text-amber-200">🎛️ 機關</button>
+        <button onclick="toggleTutorialCollapse()" id="btn-collapse-tut" class="glass-btn rounded-lg px-2 py-1 text-xs text-stone-300" title="收合/展開教學面板">▼</button>
+      </div>
+    </div>
+
+    <div id="tutorial-body">
+      <h2 id="tut-title" class="text-sm sm:text-base font-bold text-amber-100 mb-1.5">L型雙面牆與黃金三角動線規劃</h2>
+      <p id="tut-desc" class="text-xs text-stone-300 leading-relaxed mb-3">
+        本作品《310 第五組臥室》採用建築模型經典的「L 型半開放剖面」設計，去除兩側外牆以消除視覺遮蔽。室內將<strong class="text-amber-200">睡眠區（左）</strong>、<strong class="text-amber-200">垂直衣物與斜角書架收納（中）</strong>與<strong class="text-amber-200">數位工作區（右）</strong>形成流暢的黃金三角動線。
+      </p>
+
+      <!-- 教學重點標籤 -->
+      <div id="tut-tags" class="flex flex-wrap gap-1.5 mb-3">
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-amber-200 border border-stone-700">#L型剖面展示法</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-amber-200 border border-stone-700">#斜角幾何層架</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-amber-200 border border-stone-700">#人體工學尺度</span>
+      </div>
+
+      <!-- 教學章節與鏡頭導覽按鈕 -->
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-700/70">
+        <button onclick="prevTutorialStep()" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-medium">← 上一單元</button>
+        <div class="flex gap-1.5">
+          <button onclick="goToTutorialStep(0)" class="w-2.5 h-2.5 rounded-full bg-amber-400 transition-all" id="dot-0"></button>
+          <button onclick="goToTutorialStep(1)" class="w-2.5 h-2.5 rounded-full bg-stone-600 transition-all" id="dot-1"></button>
+          <button onclick="goToTutorialStep(2)" class="w-2.5 h-2.5 rounded-full bg-stone-600 transition-all" id="dot-2"></button>
+          <button onclick="goToTutorialStep(3)" class="w-2.5 h-2.5 rounded-full bg-stone-600 transition-all" id="dot-3"></button>
+        </div>
+        <button onclick="nextTutorialStep()" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-medium text-amber-200">下一單元 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 手機版快捷互動抽屜浮動列 (僅在小螢幕點擊「機關」時顯示) -->
+  <div id="mobile-tools-modal" class="fixed inset-x-3 bottom-48 z-30 glass-panel rounded-2xl p-3 hidden md:hidden">
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-xs font-bold text-amber-300">空間光影與互動機關控制</span>
+      <button onclick="toggleMobileTools()" class="text-xs text-stone-400 px-2 py-0.5">✕</button>
+    </div>
+    <div class="grid grid-cols-3 gap-1.5 mb-2">
+      <button onclick="setLightingMode('day')" class="glass-btn rounded-lg py-1.5 text-xs">☀️ 日間</button>
+      <button onclick="setLightingMode('warm')" class="glass-btn rounded-lg py-1.5 text-xs">🕯️ 夜燈</button>
+      <button onclick="setLightingMode('studio')" class="glass-btn rounded-lg py-1.5 text-xs">💡 白光</button>
+    </div>
+    <div class="grid grid-cols-3 gap-1.5">
+      <button onclick="toggleAllDrawers()" class="glass-btn rounded-lg py-1.5 text-xs">🗄️ 抽屜</button>
+      <button onclick="triggerClockBoost()" class="glass-btn rounded-lg py-1.5 text-xs">⏱️ 快轉</button>
+      <button onclick="interactCharacter()" class="glass-btn rounded-lg py-1.5 text-xs text-amber-200">🧑‍🎨 人物</button>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast-msg" class="fixed top-28 left-1/2 transform -translate-x-1/2 z-40 glass-panel rounded-full px-4 py-1.5 text-xs text-amber-200 border border-amber-400/40 opacity-0 pointer-events-none transition-opacity duration-300">
+    已切換視角
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 全域狀態與室內設計教學資料庫
+     * ============================================================================
+     */
+    const STATE = {
+      activeModule: 0,         // 0: 臥室原型, 1: 機能書房, 2: 北歐起居, 3: 創意工坊, 4: 四館全景
+      lightingMode: 'day',     // 'day' | 'warm' | 'studio'
+      drawersOpen: false,
+      lampOn: true,
+      clockSpeed: 1,           // 1 = 正常走動, 60 = 快轉模式
+      simTimeSeconds: 10 * 3600 + 8 * 60 + 30, // 預設 10:08:30 (呼應照片掛鐘指針角度)
+      autoPlay: false,
+      autoPlayTimer: 0,
+      tutorialStep: 0,
+      audioEnabled: false,
+      characterState: 'working', // 'working' | 'walking' | 'inspecting'
+      characterWaveTimer: 0,
+      cameraTargetPos: new THREE.Vector3(11.5, 9.2, 11.5),
+      cameraLookAt: new THREE.Vector3(0, 2.2, 0),
+      isUserInteracting: false
+    };
+
+    // 四個室內設計模型空間設定 (位置偏移於展覽館大平台)
+    const ROOM_MODULES = [
+      {
+        id: 0,
+        name: "1. 暖金菱格溫馨臥室（310 第五組原型）",
+        offset: new THREE.Vector3(0, 0, 0),
+        camPos: new THREE.Vector3(10.8, 8.6, 10.8),
+        lookAt: new THREE.Vector3(0, 2.3, 0),
+        metrics: { light: "3200K · 420 Lux", space: "88.5% · 黃金三角", scale: "1:12 微縮 · 96分", color: "60%米 : 30%木 : 10%黑" }
+      },
+      {
+        id: 1,
+        name: "2. 現代極簡閱讀書房模組",
+        offset: new THREE.Vector3(16, 0, 0),
+        camPos: new THREE.Vector3(26.5, 8.5, 10.5),
+        lookAt: new THREE.Vector3(16, 2.2, 0),
+        metrics: { light: "4500K · 580 Lux", space: "91.0% · 雙軸線性", scale: "1:12 微縮 · 98分", color: "55%灰白 : 35%胡桃木 : 10%霧黑" }
+      },
+      {
+        id: 2,
+        name: "3. 北歐木質生活起居室模組",
+        offset: new THREE.Vector3(0, 0, 16),
+        camPos: new THREE.Vector3(10.5, 8.5, 26.5),
+        lookAt: new THREE.Vector3(0, 2.1, 16),
+        metrics: { light: "3000K · 380 Lux", space: "86.0% · 圍合聚落", scale: "1:12 微縮 · 95分", color: "65%奶白 : 25%白橡木 : 10%鼠尾草綠" }
+      },
+      {
+        id: 3,
+        name: "4. 創意手作設計工作室模組",
+        offset: new THREE.Vector3(16, 0, 16),
+        camPos: new THREE.Vector3(26.5, 8.8, 26.5),
+        lookAt: new THREE.Vector3(16, 2.3, 16),
+        metrics: { light: "5000K · 650 Lux", space: "93.2% · 迴圈工作站", scale: "1:12 微縮 · 97分", color: "50%牛皮紙 : 35%原木 : 15%工業黑" }
+      },
+      {
+        id: 4,
+        name: "四館室內設計微縮模型全景總覽",
+        offset: new THREE.Vector3(8, 0, 8),
+        camPos: new THREE.Vector3(24, 21, 25),
+        lookAt: new THREE.Vector3(8, 1.5, 8),
+        metrics: { light: "4000K · 全館均照", space: "四大空間模組並列", scale: "1:12 建築剖面展", color: "多元材質對比教學" }
+      }
+    ];
+
+    // 四大室內設計教學單元內容
+    const TUTORIAL_STEPS = [
+      {
+        title: "單元一：L型雙面牆與黃金三角動線規劃",
+        desc: "本模型《310 第五組臥室》採用建築設計經典的「L 型半開放剖面」手法，保留左後與右後兩道主牆，讓觀者能無死角檢視內部空間。床鋪休息區（左）、衣帽與斜角書架收納區（中）、電腦工作區（右）形成流暢的『生活黃金三角』，走道淨寬符合人體工學標準。",
+        tags: ["#L型剖面展示法", "#黃金三角動線", "#半開放空間感"],
+        module: 0,
+        camOffset: new THREE.Vector3(10.8, 8.6, 10.8),
+        lookOffset: new THREE.Vector3(0, 2.3, 0),
+        speaker: "設計師小宇",
+        bubble: "看！L型雙面牆既能界定空間圍合感，又像舞台剖面一樣把生活動線完整呈現！"
+      },
+      {
+        title: "單元二：材質肌理與 60-30-10 色彩心理學",
+        desc: "觀察牆面與家具的材質搭配：60% 暖米色菱格壓紋壁紙營造柔和吸音的視覺基底，頂部搭配金色菱格飾條提升精緻度；30% 瓦楞紙與木條拼接地板展現溫潤手作質感；10% 黑色鏤空大掛鐘與前景圓形軟墊凳則作為『視覺錨點』，穩定整體畫面重心。",
+        tags: ["#60-30-10色彩法則", "#瓦楞紙肌理", "#視覺錨點設計"],
+        module: 0,
+        camOffset: new THREE.Vector3(6.2, 6.2, 7.8),
+        lookOffset: new THREE.Vector3(-1.5, 3.4, -2.5),
+        speaker: "材質顧問艾莉",
+        bubble: "牆上的黑色鏤空大掛鐘與金色菱格腰帶形成強烈明暗對比，是空間的視覺焦點！"
+      },
+      {
+        title: "單元三：斜角幾何收納與人體工學尺度",
+        desc: "在有限的臥室坪數中，傳統方正書櫃容易產生壓迫感。設計師將三層瓦楞紙方格以 35 度傾斜交錯堆疊，不僅創造動態幾何美學，也方便取放書籍；右側書桌搭配 A 字型結構木椅與一體機電腦，桌面高度與座椅比例精準對應 1:12 人體工學。",
+        tags: ["#斜角幾何層架", "#A字型結構力學", "#1:12人體工學"],
+        module: 0,
+        camOffset: new THREE.Vector3(7.5, 5.2, 7.2),
+        lookOffset: new THREE.Vector3(2.2, 2.0, -1.0),
+        speaker: "設計師小宇",
+        bubble: "傾斜 35 度的三層書架打破了垂直線條的單調，旁邊的電腦螢幕正即時顯示空間數據！"
+      },
+      {
+        title: "單元四：多層次照明設計與四館空間延伸",
+        desc: "優秀的室內設計需兼顧「基礎環境光」、「重點任務光」與「氛圍裝飾光」。點擊床頭小檯燈或切換『暖金夜燈』模式，可觀察 2700K 暖光如何在菱格壁紙上投射出溫馨光暈。切換上方四大模型分頁，更能比較書房、客廳與工作室的採光配置！",
+        tags: ["#多層次照明", "#色溫氛圍控制", "#四大空間模組"],
+        module: 4,
+        camOffset: new THREE.Vector3(24, 21, 25),
+        lookOffset: new THREE.Vector3(8, 1.5, 8),
+        speaker: "照明規劃師凱文",
+        bubble: "試著切換不同光影模式，或點選四個空間模組，體驗從臥室到工作室的完整設計邏輯！"
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. Tone.js 互動音訊引擎 (木質節拍器、抽屜滑動、檯燈開關、和弦提示與環境音)
+     * ============================================================================
+     */
+    const SoundEngine = {
+      initialized: false,
+      clockSynth: null,
+      uiSynth: null,
+      noiseSynth: null,
+      ambientLoop: null,
+
+      async init() {
+        if (this.initialized) return;
+        await Tone.start();
+
+        // 1. 掛鐘木質滴答聲合成器
+        this.clockSynth = new Tone.MembraneSynth({
+          pitchDecay: 0.015,
+          octaves: 2,
+          oscillator: { type: "sine" },
+          envelope: { attack: 0.002, decay: 0.06, sustain: 0, release: 0.05 }
+        }).toDestination();
+        this.clockSynth.volume.value = -16;
+
+        // 2. 互動清脆和弦合成器
+        this.uiSynth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: "triangle" },
+          envelope: { attack: 0.01, decay: 0.25, sustain: 0.1, release: 0.6 }
+        }).toDestination();
+        this.uiSynth.volume.value = -12;
+
+        // 3. 抽屜/紙質摩擦聲合成器
+        this.noiseSynth = new Tone.NoiseSynth({
+          noise: { type: "pink" },
+          envelope: { attack: 0.03, decay: 0.22, sustain: 0, release: 0.1 }
+        }).toDestination();
+        this.noiseSynth.volume.value = -18;
+
+        // 4. 柔和建築設計工作室環境音墊 (每 4 秒輕柔撥弦)
+        const padSynth = new Tone.PolySynth(Tone.AMSynth).toDestination();
+        padSynth.volume.value = -24;
+        const chords = [
+          ["C4", "E4", "G4", "B4"],
+          ["A3", "C4", "E4", "G4"],
+          ["F3", "A3", "C4", "E4"],
+          ["G3", "B3", "D4", "F#4"]
+        ];
+        let chordIdx = 0;
+        this.ambientLoop = new Tone.Loop((time) => {
+          if (STATE.audioEnabled) {
+            padSynth.triggerAttackRelease(chords[chordIdx % chords.length], "2n", time);
+            chordIdx++;
+          }
+        }, "4n * 8");
+        this.ambientLoop.start(0);
+        Tone.Transport.start();
+
+        this.initialized = true;
+      },
+
+      playTick(isEven) {
+        if (!STATE.audioEnabled || !this.initialized) return;
+        this.clockSynth.triggerAttackRelease(isEven ? "G4" : "E4", "32n");
+      },
+
+      playSwitch(on = true) {
+        if (!STATE.audioEnabled || !this.initialized) return;
+        this.uiSynth.triggerAttackRelease(on ? ["C5", "G5"] : ["G4", "C4"], "16n");
+      },
+
+      playDrawer() {
+        if (!STATE.audioEnabled || !this.initialized) return;
+        this.noiseSynth.triggerAttackRelease("8n");
+        this.uiSynth.triggerAttackRelease(["D4", "A4"], "32n");
+      },
+
+      playChime(step = 0) {
+        if (!STATE.audioEnabled || !this.initialized) return;
+        const notes = [
+          ["C4", "E4", "G4", "B4"],
+          ["D4", "F#4", "A4", "C#5"],
+          ["E4", "G#4", "B4", "D#5"],
+          ["F4", "A4", "C5", "E5"]
+        ];
+        this.uiSynth.triggerAttackRelease(notes[step % notes.length], "8n");
+      },
+
+      playVoiceBlip() {
+        if (!STATE.audioEnabled || !this.initialized) return;
+        this.uiSynth.triggerAttackRelease(["E5", "B5"], "32n");
+      }
+    };
+
+    async function toggleAudio() {
+      if (!SoundEngine.initialized) {
+        await SoundEngine.init();
+      }
+      STATE.audioEnabled = !STATE.audioEnabled;
+      const icon = document.getElementById('audio-icon');
+      const text = document.getElementById('audio-text');
+      const btn = document.getElementById('btn-audio');
+      if (STATE.audioEnabled) {
+        icon.textContent = '🔊';
+        text.textContent = '音效開啟';
+        btn.classList.add('border-amber-400', 'text-amber-200');
+        SoundEngine.playChime(0);
+        showToast('Tone.js 互動空間音效與掛鐘節拍已啟動');
+      } else {
+        icon.textContent = '🔇';
+        text.textContent = '開啟音效';
+        btn.classList.remove('border-amber-400', 'text-amber-200');
+        showToast('空間音效已靜音');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 3. 程序化高擬真紋理生成器 (CanvasTexture：菱格壁紙、木地板、瓦楞紙、動態螢幕)
+     * ============================================================================
+     */
+    const TextureFactory = {
+      // 1. 暖米色菱格壓紋壁紙 (精準還原照片牆面)
+      createDiamondWallpaper(baseColor = '#efe3be', lineColor = '#dcc896', shadowColor = '#fff8e2') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, 256, 256);
+
+        const step = 32;
+        for (let y = -step; y < 256 + step; y += step) {
+          for (let x = -step; x < 256 + step; x += step) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - step / 2);
+            ctx.lineTo(x + step / 2, y);
+            ctx.lineTo(x, y + step / 2);
+            ctx.lineTo(x - step / 2, y);
+            ctx.closePath();
+
+            // 菱格立體漸層
+            const grad = ctx.createLinearGradient(x - step / 2, y - step / 2, x + step / 2, y + step / 2);
+            grad.addColorStop(0, shadowColor);
+            grad.addColorStop(0.5, baseColor);
+            grad.addColorStop(1, lineColor);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 3);
+        return tex;
+      },
+
+      // 2. 頂部金色菱格裝飾帶
+      createGoldTrimTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 64);
+        grad.addColorStop(0, '#a67c37');
+        grad.addColorStop(0.5, '#d8b268');
+        grad.addColorStop(1, '#8c6222');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 64);
+
+        ctx.strokeStyle = '#f3d899';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x < 256; x += 32) {
+          ctx.beginPath();
+          ctx.moveTo(x, 32);
+          ctx.lineTo(x + 16, 4);
+          ctx.lineTo(x + 32, 32);
+          ctx.lineTo(x + 16, 60);
+          ctx.closePath();
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.repeat.set(6, 1);
+        return tex;
+      },
+
+      // 3. 手作木條拼接地板紋理
+      createWoodPlankTexture(tint = '#dfb98a') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, 512, 512);
+
+        const rows = 12;
+        const rowH = 512 / rows;
+        for (let r = 0; r < rows; r++) {
+          const y = r * rowH;
+          const offset = (r % 2) * 85;
+          for (let x = -128; x < 512; x += 170) {
+            const shade = (Math.sin(r * 3.1 + x) * 12) | 0;
+            ctx.fillStyle = `rgba(${180 + shade}, ${135 + shade}, ${85 + shade}, 0.35)`;
+            ctx.fillRect(x + offset, y + 1, 168, rowH - 2);
+
+            // 木紋細線
+            ctx.strokeStyle = 'rgba(95, 62, 28, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + offset, y + 1, 168, rowH - 2);
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        return tex;
+      },
+
+      // 4. 瓦楞紙牛皮紙紋理 (帶波浪夾層感)
+      createCardboardTexture(color = '#b28658') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // 牛皮紙纖維雜點
+        for (let i = 0; i < 1800; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(60, 38, 18, 0.14)' : 'rgba(255, 235, 205, 0.12)';
+          ctx.fillRect(x, y, 2, 1);
+        }
+        // 細微瓦楞條紋
+        ctx.fillStyle = 'rgba(70, 45, 20, 0.08)';
+        for (let y = 0; y < 256; y += 6) {
+          ctx.fillRect(0, y, 256, 2);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      },
+
+      // 5. 白色鋪棉被單壓紋
+      createQuiltTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f8f7f2';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.strokeStyle = '#e2dfd5';
+        ctx.lineWidth = 1.5;
+        for (let y = 0; y < 256; y += 24) {
+          for (let x = 0; x < 256; x += 24) {
+            ctx.beginPath();
+            ctx.arc(x + 12, y + 12, 8, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 3);
+        return tex;
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 4. Three.js 場景初始化與四大室內設計模型建構
+     * ============================================================================
+     */
+    let scene, camera, renderer, controls, raycaster, mouse;
+    let ambientLight, dirLight, hemiLight, bedroomLampLight, studioSpotLight;
+    const interactiveObjects = []; // 可點擊互動的 3D 物件列表
+    const animatedDrawers = [];    // 可平滑開合的抽屜群組
+    const clockHands = [];         // 所有模型中的掛鐘指針
+    const characters = [];         // 四個空間中的可互動 3D 人物
+    let monitorCanvas, monitorCtx, monitorTexture; // 3D 電腦螢幕動態儀表板紋理
+    let floatingBoardCanvas, floatingBoardCtx, floatingBoardTexture; // 3D 空間懸浮設計看板
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x161412);
+      scene.fog = new THREE.FogExp2(0x161412, 0.014);
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.copy(STATE.cameraTargetPos);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      // OrbitControls：支援桌面拖曳旋轉/滾輪縮放、手機單指旋轉/雙指縮放
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.03; // 防止鏡頭穿入地板下方
+      controls.minDistance = 4.0;
+      controls.maxDistance = 42.0;
+      controls.target.copy(STATE.cameraLookAt);
+
+      controls.addEventListener('start', () => {
+        STATE.isUserInteracting = true;
+        if (STATE.autoPlay) {
+          toggleAutoPlay(false);
+        }
+      });
+      controls.addEventListener('end', () => {
+        STATE.isUserInteracting = false;
+      });
+
+      // 光源系統
+      setupLights();
+
+      // 展覽館大展台底座
+      buildExhibitionFloor();
+
+      // 建立動態 3D 電腦螢幕與懸浮儀表板紋理
+      initDynamicScreenTextures();
+
+      // 建立四個室內設計模型空間：
+      // 模組 0：完全還原附檔《310_第五組_臥室》
+      buildPrimaryBedroomModel(ROOM_MODULES[0].offset);
+      // 模組 1：現代極簡閱讀書房
+      buildStudyRoomModel(ROOM_MODULES[1].offset);
+      // 模組 2：北歐木質生活起居室
+      buildLivingRoomModel(ROOM_MODULES[2].offset);
+      // 模組 3：創意手作設計工作室
+      buildDesignWorkshopModel(ROOM_MODULES[3].offset);
+
+      // Raycaster 點擊與觸控互動
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+      setupPointerInteractions();
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function setupLights() {
+      hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x3b3127, 0.65);
+      scene.add(hemiLight);
+
+      ambientLight = new THREE.AmbientLight(0xffe9c8, 0.35);
+      scene.add(ambientLight);
+
+      dirLight = new THREE.DirectionalLight(0xfff1d6, 0.95);
+      dirLight.position.set(18, 28, 20);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 70;
+      const d = 24;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+    }
+
+    function buildExhibitionFloor() {
+      // 展覽館深色建築展示台
+      const tableGeo = new THREE.BoxGeometry(36, 0.6, 36);
+      const tableMat = new THREE.MeshStandardMaterial({
+        color: 0x221f1c,
+        roughness: 0.7,
+        metalness: 0.15
+      });
+      const table = new THREE.Mesh(tableGeo, tableMat);
+      table.position.set(8, -0.35, 8);
+      table.receiveShadow = true;
+      scene.add(table);
+
+      // 建築網格座標線 (增強設計圖紙美學)
+      const grid = new THREE.GridHelper(36, 36, 0x6b5839, 0x2e2a25);
+      grid.position.set(8, -0.04, 8);
+      scene.add(grid);
+    }
+
+    /**
+     * 初始化 3D 場景內電腦螢幕與懸浮設計儀表板的即時 Canvas 畫布
+     */
+    function initDynamicScreenTextures() {
+      // 1. 桌上型電腦螢幕 Canvas
+      monitorCanvas = document.createElement('canvas');
+      monitorCanvas.width = 512;
+      monitorCanvas.height = 320;
+      monitorCtx = monitorCanvas.getContext('2d');
+      monitorTexture = new THREE.CanvasTexture(monitorCanvas);
+
+      // 2. 空間懸浮建築設計儀表板 Canvas
+      floatingBoardCanvas = document.createElement('canvas');
+      floatingBoardCanvas.width = 512;
+      floatingBoardCanvas.height = 256;
+      floatingBoardCtx = floatingBoardCanvas.getContext('2d');
+      floatingBoardTexture = new THREE.CanvasTexture(floatingBoardCanvas);
+    }
+
+    /**
+     * ============================================================================
+     * 5. 核心模型建構：附檔原型《310_第五組_臥室》
+     *    精準還原：L型雙面菱格牆、金色飾條、木地板、黑色鏤空大掛鐘、床頭櫃、
+     *    檯燈、金色床頭板雙人床、衣帽架與兩衣架、三層傾斜書架、書桌與A字木椅、
+     *    電腦與文件收納盒、黑色圓形軟墊凳、可互動設計師人物
+     * ============================================================================
+     */
+    function buildPrimaryBedroomModel(offset) {
+      const group = new THREE.Group();
+      group.position.copy(offset);
+      scene.add(group);
+
+      const wallTex = TextureFactory.createDiamondWallpaper();
+      const goldTrimTex = TextureFactory.createGoldTrimTexture();
+      const floorTex = TextureFactory.createWoodPlankTexture('#e3be91');
+      const cardTex = TextureFactory.createCardboardTexture('#b5895a');
+      const darkCardTex = TextureFactory.createCardboardTexture('#8f663b');
+      const quiltTex = TextureFactory.createQuiltTexture();
+
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78 });
+      const foamBorderMat = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.6 });
+      const goldMat = new THREE.MeshStandardMaterial({ map: goldTrimTex, roughness: 0.42, metalness: 0.25 });
+      const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65 });
+      const cardMat = new THREE.MeshStandardMaterial({ map: cardTex, roughness: 0.85 });
+      const darkCardMat = new THREE.MeshStandardMaterial({ map: darkCardTex, roughness: 0.85 });
+      const quiltMat = new THREE.MeshStandardMaterial({ map: quiltTex, roughness: 0.9 });
+
+      const size = 9.0;
+      const wallH = 6.2;
+      const wallT = 0.22;
+
+      // 1. 木條拼接地板 + 珍珠板白邊底座
+      const baseBoard = new THREE.Mesh(new THREE.BoxGeometry(size + 0.3, 0.16, size + 0.3), foamBorderMat);
+      baseBoard.position.set(0, 0.08, 0);
+      baseBoard.receiveShadow = true;
+      group.add(baseBoard);
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(size, 0.08, size), floorMat);
+      floor.position.set(0, 0.18, 0);
+      floor.receiveShadow = true;
+      group.add(floor);
+
+      // 2. L型雙面牆體 (左後牆 Z = -size/2, 右後牆 X = -size/2 -> 調整為經典等角視角：左牆 X=-4.5, 後牆 Z=-4.5)
+      // 左側牆 (面對 +X)
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, size), wallMat);
+      leftWall.position.set(-size / 2, wallH / 2 + 0.16, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      group.add(leftWall);
+
+      // 左牆白色珍珠板邊框與頂部金色菱格飾條
+      const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, size - 0.1), goldMat);
+      leftTrim.position.set(-size / 2 + wallT / 2 + 0.02, wallH - 0.15, 0);
+      group.add(leftTrim);
+
+      const leftTopCap = new THREE.Mesh(new THREE.BoxGeometry(wallT + 0.06, 0.14, size + 0.12), foamBorderMat);
+      leftTopCap.position.set(-size / 2, wallH + 0.22, 0);
+      group.add(leftTopCap);
+
+      // 右後牆 (面對 +Z)
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(size, wallH, wallT), wallMat);
+      backWall.position.set(0, wallH / 2 + 0.16, -size / 2);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      group.add(backWall);
+
+      const backTrim = new THREE.Mesh(new THREE.BoxGeometry(size - 0.1, 0.36, 0.04), goldMat);
+      backTrim.position.set(0, wallH - 0.15, -size / 2 + wallT / 2 + 0.02);
+      group.add(backTrim);
+
+      const backTopCap = new THREE.Mesh(new THREE.BoxGeometry(size + 0.12, 0.14, wallT + 0.06), foamBorderMat);
+      backTopCap.position.set(0, wallH + 0.22, -size / 2);
+      group.add(backTopCap);
+
+      // 3. 大型黑色鏤空工業風圓形掛鐘 (位於左牆中上方，附檔照片經典特色)
+      const clockGroup = new THREE.Group();
+      clockGroup.position.set(-size / 2 + wallT / 2 + 0.12, 4.35, 2.2);
+      clockGroup.rotation.y = Math.PI / 2;
+      group.add(clockGroup);
+
+      const blackMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e1e1e, roughness: 0.4, metalness: 0.6 });
+      // 外環與內環
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.09, 16, 48), blackMetalMat);
+      outerRing.castShadow = true;
+      clockGroup.add(outerRing);
+
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 12, 36), blackMetalMat);
+      clockGroup.add(innerRing);
+
+      // 12個鏤空刻度連接塊
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI * 2;
+        if (i % 3 === 0) continue; // 3,6,9,12點方向留出經典開口
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.12), blackMetalMat);
+        spoke.position.set(Math.cos(angle) * 0.86, Math.sin(angle) * 0.86, 0);
+        spoke.rotation.z = angle - Math.PI / 2;
+        clockGroup.add(spoke);
+      }
+
+      // 中心軸與時針/分針/秒針
+      const centerPin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 16), blackMetalMat);
+      centerPin.rotation.x = Math.PI / 2;
+      clockGroup.add(centerPin);
+
+      const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.04), blackMetalMat);
+      hourHand.position.y = 0.18;
+      const hourPivot = new THREE.Group();
+      hourPivot.position.z = 0.06;
+      hourPivot.add(hourHand);
+      clockGroup.add(hourPivot);
+
+      const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.68, 0.04), blackMetalMat);
+      minHand.position.y = 0.26;
+      const minPivot = new THREE.Group();
+      minPivot.position.z = 0.09;
+      minPivot.add(minHand);
+      clockGroup.add(minPivot);
+
+      const secHand = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.76, 0.03), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      secHand.position.y = 0.28;
+      const secPivot = new THREE.Group();
+      secPivot.position.z = 0.12;
+      secPivot.add(secHand);
+      clockGroup.add(secPivot);
+
+      clockHands.push({ hourPivot, minPivot, secPivot });
+
+      // 讓掛鐘可點擊快轉時間
+      const clockHitBox = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 24), new THREE.MeshBasicMaterial({ visible: false }));
+      clockHitBox.rotation.x = Math.PI / 2;
+      clockGroup.add(clockHitBox);
+      registerInteractive(clockHitBox, "黑色鏤空工業風掛鐘", "點擊切換時間快轉，觀察日夜光影變化", () => triggerClockBoost());
+
+      // 4. 床頭櫃 (左前方靠牆) + 雙層可拉開抽屜 + 小筆電模型
+      const nightstandGroup = new THREE.Group();
+      nightstandGroup.position.set(-3.4, 0.22, 2.7);
+      group.add(nightstandGroup);
+
+      const nsBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.45, 1.55), cardMat);
+      nsBody.position.y = 0.725;
+      nsBody.castShadow = true;
+      nsBody.receiveShadow = true;
+      nightstandGroup.add(nsBody);
+
+      // 兩個可拉開抽屜
+      for (let d = 0; d < 2; d++) {
+        const drawer = new THREE.Group();
+        drawer.position.set(0.05, 0.42 + d * 0.62, 0);
+        const front = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.52, 1.32), darkCardMat);
+        const knob = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.25), goldMat);
+        knob.position.set(0.76, 0, 0);
+        drawer.add(front, knob);
+        nightstandGroup.add(drawer);
+
+        animatedDrawers.push({ mesh: drawer, axis: 'x', base: 0.05, openOffset: 0.55 });
+        registerInteractive(front, "床頭櫃編織紋抽屜", "點擊拉開或關閉收納抽屜", () => toggleAllDrawers());
+      }
+
+      // 床頭櫃上的小折疊筆記型電腦
+      const miniLaptop = new THREE.Group();
+      miniLaptop.position.set(0.15, 1.46, -0.35);
+      const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.65), cardMat);
+      const lapScreen = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.48, 0.65), cardMat);
+      lapScreen.position.set(-0.25, 0.24, 0);
+      lapScreen.rotation.z = 0.18;
+      miniLaptop.add(lapBase, lapScreen);
+      nightstandGroup.add(miniLaptop);
+
+      // 5. 床頭小檯燈 (可點擊開關暖光)
+      const lampGroup = new THREE.Group();
+      lampGroup.position.set(-0.25, 1.46, 0.35);
+      nightstandGroup.add(lampGroup);
+
+      const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 20), cardMat);
+      lampBase.position.y = 0.04;
+      const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.65, 12), foamBorderMat);
+      lampStem.position.y = 0.38;
+      const lampShadeMat = new THREE.MeshStandardMaterial({
+        map: cardTex,
+        emissive: new THREE.Color(0xffb84d),
+        emissiveIntensity: 0.65,
+        roughness: 0.6
+      });
+      const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.55, 20), lampShadeMat);
+      lampShade.position.y = 0.85;
+      lampShade.castShadow = true;
+      lampGroup.add(lampBase, lampStem, lampShade);
+
+      // 真實點光源
+      bedroomLampLight = new THREE.PointLight(0xffb74d, 1.35, 9);
+      bedroomLampLight.position.set(0, 0.85, 0);
+      lampGroup.add(bedroomLampLight);
+
+      registerInteractive(lampShade, "暖光瓦楞紙床頭檯燈", "點擊開關床頭氛圍照明燈", () => {
+        STATE.lampOn = !STATE.lampOn;
+        bedroomLampLight.intensity = STATE.lampOn ? 1.45 : 0;
+        lampShadeMat.emissiveIntensity = STATE.lampOn ? 0.65 : 0;
+        SoundEngine.playSwitch(STATE.lampOn);
+        showToast(STATE.lampOn ? "床頭暖光檯燈：已開啟 (2700K)" : "床頭暖光檯燈：已關閉");
+      });
+
+      // 6. 雙人床 (金色菱格床頭板、白色鋪棉被單、米色枕頭、瓦楞紙床尾板)
+      const bedGroup = new THREE.Group();
+      bedGroup.position.set(-2.35, 0.22, 0.15);
+      group.add(bedGroup);
+
+      // 床架底座
+      const bedBase = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.72, 2.75), wallMat);
+      bedBase.position.set(0.1, 0.36, 0);
+      bedBase.castShadow = true;
+      bedBase.receiveShadow = true;
+      bedGroup.add(bedBase);
+
+      // 金色菱格圓角床頭板 (靠左牆)
+      const headboard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 2.85), goldMat);
+      headboard.position.set(-1.68, 0.92, 0);
+      headboard.castShadow = true;
+      bedGroup.add(headboard);
+
+      // 白色鋪棉被單 (帶微起伏曲面感)
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.42, 2.68), quiltMat);
+      mattress.position.set(0.05, 0.88, 0);
+      mattress.castShadow = true;
+      mattress.receiveShadow = true;
+      bedGroup.add(mattress);
+
+      // 立體蓬鬆棉被層
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.26, 2.74), quiltMat);
+      blanket.position.set(0.38, 1.12, 0);
+      blanket.castShadow = true;
+      bedGroup.add(blanket);
+
+      // 米黃色軟枕頭
+      const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf3e7be, roughness: 0.85 });
+      const pillow1 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 1.05), pillowMat);
+      pillow1.position.set(-1.12, 1.24, 0.62);
+      pillow1.rotation.z = -0.25;
+      pillow1.castShadow = true;
+      const pillow2 = pillow1.clone();
+      pillow2.position.z = -0.62;
+      bedGroup.add(pillow1, pillow2);
+
+      // 瓦楞紙弧形床尾板
+      const footboardCenter = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 1.15), cardMat);
+      footboardCenter.position.set(1.78, 0.68, 0);
+      footboardCenter.castShadow = true;
+      const footboardSide1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.02, 0.85), cardMat);
+      footboardSide1.position.set(1.78, 0.51, 0.98);
+      const footboardSide2 = footboardSide1.clone();
+      footboardSide2.position.z = -0.98;
+      bedGroup.add(footboardCenter, footboardSide1, footboardSide2);
+
+      // 7. 開放式白色衣帽架與兩支衣架 + 底部收納盒 (靠後牆左側)
+      const wardrobeGroup = new THREE.Group();
+      wardrobeGroup.position.set(-2.55, 0.22, -3.55);
+      group.add(wardrobeGroup);
+
+      const leftSidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.15, 1.25), foamBorderMat);
+      leftSidePanel.position.set(-0.95, 1.575, 0);
+      leftSidePanel.castShadow = true;
+      const rightSidePanel = leftSidePanel.clone();
+      rightSidePanel.position.x = 0.95;
+      wardrobeGroup.add(leftSidePanel, rightSidePanel);
+
+      // 白色橫向掛衣桿
+      const hangRod = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 0.14), foamBorderMat);
+      hangRod.position.set(0, 2.45, 0);
+      wardrobeGroup.add(hangRod);
+
+      // 兩支瓦楞紙/金色衣架
+      [-0.42, 0.35].forEach((hx, idx) => {
+        const hanger = new THREE.Group();
+        hanger.position.set(hx, 2.15, 0);
+        const body = new THREE.Mesh(
+          new THREE.ConeGeometry(0.38, 0.26, 3),
+          idx === 0 ? cardMat : goldMat
+        );
+        body.scale.set(1, 0.8, 0.12);
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 8, 16, Math.PI * 1.3), cardMat);
+        hook.position.y = 0.24;
+        hanger.add(body, hook);
+        wardrobeGroup.add(hanger);
+      });
+
+      // 底部瓦楞紙衣物收納箱
+      const storageBox = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.62, 0.95), cardMat);
+      storageBox.position.set(0, 0.31, 0.05);
+      storageBox.castShadow = true;
+      wardrobeGroup.add(storageBox);
+
+      // 8. 三層傾斜幾何瓦楞紙書架與書籍 (照片標誌性亮點！)
+      const tiltShelfGroup = new THREE.Group();
+      tiltShelfGroup.position.set(-0.75, 0.22, -3.45);
+      group.add(tiltShelfGroup);
+
+      const bookColors = [0x3b82f6, 0x10b981, 0xf59e0b, 0xef4444, 0x8b5cf6];
+      for (let tier = 0; tier < 3; tier++) {
+        const cube = new THREE.Group();
+        // 由下往上階梯微錯位並傾斜 32 度
+        cube.position.set(tier * 0.22, 0.68 + tier * 1.05, 0);
+        cube.rotation.z = -0.56;
+
+        const w = 1.05, h = 0.92, d = 0.85, t = 0.08;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), cardMat);
+        back.position.z = -d / 2 + t / 2;
+        const top = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), cardMat);
+        top.position.y = h / 2 - t / 2;
+        const bottom = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), cardMat);
+        bottom.position.y = -h / 2 + t / 2;
+        const left = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), cardMat);
+        left.position.x = -w / 2 + t / 2;
+        const right = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), foamBorderMat);
+        right.position.x = w / 2 - t / 2;
+
+        cube.add(back, top, bottom, left, right);
+
+        // 在書格內放置彩色書籍與綠色雜誌
+        for (let b = 0; b < 4; b++) {
+          const book = new THREE.Mesh(
+            new THREE.BoxGeometry(0.11, 0.58, 0.62),
+            new THREE.MeshStandardMaterial({ color: bookColors[(tier + b) % bookColors.length], roughness: 0.6 })
+          );
+          book.position.set(-0.25 + b * 0.14, -0.1, 0);
+          cube.add(book);
+        }
+
+        cube.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        tiltShelfGroup.add(cube);
+      }
+
+      // 9. 瓦楞紙書桌 + 右側三層抽屜 + A字型手作木椅 (右後方區域)
+      const deskGroup = new THREE.Group();
+      deskGroup.position.set(2.35, 0.22, -2.65);
+      group.add(deskGroup);
+
+      // 書桌桌面
+      const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.14, 1.45), cardMat);
+      deskTop.position.set(0, 1.52, 0);
+      deskTop.castShadow = true;
+      deskTop.receiveShadow = true;
+      deskGroup.add(deskTop);
+
+      // 左側桌腳板與中央鍵盤抽屜
+      const deskLeftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.48, 1.35), cardMat);
+      deskLeftLeg.position.set(-1.22, 0.74, 0);
+      deskLeftLeg.castShadow = true;
+      deskGroup.add(deskLeftLeg);
+
+      const centerDrawer = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.26, 1.25), darkCardMat);
+      centerDrawer.position.set(-0.48, 1.32, 0);
+      deskGroup.add(centerDrawer);
+
+      // 右側三層抽屜櫃
+      const rightPedestal = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.48, 1.35), cardMat);
+      rightPedestal.position.set(0.76, 0.74, 0);
+      rightPedestal.castShadow = true;
+      deskGroup.add(rightPedestal);
+
+      for (let sd = 0; sd < 3; sd++) {
+        const sDrawer = new THREE.Group();
+        sDrawer.position.set(0.76, 0.32 + sd * 0.44, 0.06);
+        const sFront = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.36, 1.32), darkCardMat);
+        const sKnob = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.08), foamBorderMat);
+        sKnob.position.set(0, 0, 0.68);
+        sDrawer.add(sFront, sKnob);
+        deskGroup.add(sDrawer);
+
+        animatedDrawers.push({ mesh: sDrawer, axis: 'z', base: 0.06, openOffset: 0.45 });
+        registerInteractive(sFront, "書桌收納抽屜", "點擊拉開或關閉書桌抽屜", () => toggleAllDrawers());
+      }
+
+      // 桌上型一體機電腦 (顯示即時 3D 設計數據儀表板！)
+      const pcGroup = new THREE.Group();
+      pcGroup.position.set(-0.35, 1.59, -0.18);
+      pcGroup.rotation.y = 0.18;
+      deskGroup.add(pcGroup);
+
+      const pcStand = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.35, 0.22), foamBorderMat);
+      pcStand.position.set(0, 0.175, -0.05);
+      const pcBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.78, 0.08), foamBorderMat);
+      pcBody.position.set(0, 0.64, 0);
+      pcBody.castShadow = true;
+
+      const pcScreenMat = new THREE.MeshBasicMaterial({ map: monitorTexture });
+      const pcScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.68), pcScreenMat);
+      pcScreen.position.set(0, 0.64, 0.045);
+
+      const keyboard = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.28), foamBorderMat);
+      keyboard.position.set(0, 0.02, 0.36);
+
+      pcGroup.add(pcStand, pcBody, pcScreen, keyboard);
+      registerInteractive(pcScreen, "設計工作站電腦螢幕", "即時顯示室內照度、動線效率與人體工學數據", () => {
+        showToast("工作站螢幕正同步執行空間採光與動線模擬");
+        SoundEngine.playChime(2);
+      });
+
+      // 白色文件收納盒 (標示設計筆記風格，右側桌上)
+      const fileBox = new THREE.Group();
+      fileBox.position.set(0.78, 1.59, 0.05);
+      const fbBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.75), foamBorderMat);
+      fbBase.position.y = 0.275;
+      const folder1 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.65, 0.08), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+      folder1.position.set(0, 0.35, -0.15);
+      const folder2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.08), cardMat);
+      folder2.position.set(0, 0.33, 0.05);
+      fileBox.add(fbBase, folder1, folder2);
+      deskGroup.add(fileBox);
+
+      // A字型手作木椅 (照片經典幾何造型)
+      const chairGroup = new THREE.Group();
+      chairGroup.position.set(1.55, 0.22, -1.25);
+      chairGroup.rotation.y = -0.45;
+      group.add(chairGroup);
+
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.09, 0.85), cardMat);
+      seat.position.y = 0.85;
+      seat.castShadow = true;
+      chairGroup.add(seat);
+
+      // A字斜撐椅腳
+      [-0.36, 0.36].forEach(lx => {
+        const frontLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.1), cardMat);
+        frontLeg.position.set(lx, 0.43, 0.26);
+        frontLeg.rotation.x = -0.22;
+        const backLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.1), cardMat);
+        backLeg.position.set(lx, 0.43, -0.26);
+        backLeg.rotation.x = 0.22;
+        const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.52), cardMat);
+        crossBar.position.set(lx, 0.35, 0);
+        chairGroup.add(frontLeg, backLeg, crossBar);
+      });
+
+      // 椅背與雙斜撐
+      const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.48, 0.08), cardMat);
+      backrest.position.set(0, 1.48, -0.36);
+      backrest.castShadow = true;
+      const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.07), cardMat);
+      strutL.position.set(-0.16, 1.18, -0.36);
+      strutL.rotation.z = -0.22;
+      const strutR = strutL.clone();
+      strutR.position.x = 0.16;
+      strutR.rotation.z = 0.22;
+      chairGroup.add(backrest, strutL, strutR);
+
+      // 10. 前景黑色圓形軟墊矮凳 (精準還原照片前方的黑色圓形組件)
+      const poufGroup = new THREE.Group();
+      poufGroup.position.set(0.35, 0.22, 2.45);
+      group.add(poufGroup);
+
+      const poufCylinder = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.75, 0.72, 0.68, 28),
+        new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.9 })
+      );
+      poufCylinder.position.y = 0.34;
+      poufCylinder.castShadow = true;
+      const poufRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.84, 0.09, 14, 32),
+        new THREE.MeshStandardMaterial({ color: 0x262629, roughness: 0.5, metalness: 0.3 })
+      );
+      poufRim.rotation.x = Math.PI / 2;
+      poufRim.position.y = 0.64;
+      poufGroup.add(poufCylinder, poufRim);
+
+      // 11. 空間懸浮全息設計儀表板 (位於模型右上方，展現建築設計數據)
+      const holoBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 1.3),
+        new THREE.MeshBasicMaterial({ map: floatingBoardTexture, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+      );
+      holoBoard.position.set(2.4, 4.5, -4.1);
+      group.add(holoBoard);
+
+      // 12. 可互動 3D 設計師人物
+      const char = createInteractiveCharacter({
+        name: "設計師小宇",
+        roleTag: "主創模型設計師",
+        shirtColor: 0xd97706,
+        pantsColor: 0x292524,
+        basePos: new THREE.Vector3(0.45, 0.22, -0.35),
+        parentGroup: group,
+        moduleIndex: 0
+      });
+      characters.push(char);
+    }
+
+    /**
+     * ============================================================================
+     * 6. 延伸模組 2：現代極簡閱讀書房 (OFFSET: 16, 0, 0)
+     * ============================================================================
+     */
+    function buildStudyRoomModel(offset) {
+      const group = new THREE.Group();
+      group.position.copy(offset);
+      scene.add(group);
+
+      const wallTex = TextureFactory.createDiamondWallpaper('#e2e5e9', '#cbd2d9', '#f8fafc');
+      const floorTex = TextureFactory.createWoodPlankTexture('#8c6239');
+      const walnutMat = new THREE.MeshStandardMaterial({ color: 0x5c3d24, roughness: 0.6 });
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.8 });
+      const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65 });
+
+      const size = 9.0, wallH = 6.2, wallT = 0.22;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(size, 0.2, size), floorMat);
+      floor.position.y = 0.1;
+      floor.receiveShadow = true;
+      group.add(floor);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, size), wallMat);
+      leftWall.position.set(-size / 2, wallH / 2 + 0.1, 0);
+      leftWall.receiveShadow = true;
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(size, wallH, wallT), wallMat);
+      backWall.position.set(0, wallH / 2 + 0.1, -size / 2);
+      backWall.receiveShadow = true;
+      group.add(leftWall, backWall);
+
+      // 頂天立地胡桃木書牆 (4x4 格子)
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.7), walnutMat);
+          box.position.set(-2.5 + c * 1.45, 0.8 + r * 1.15, -3.9);
+          box.castShadow = true;
+          group.add(box);
+          // 裝飾書籍
+          const book = new THREE.Mesh(
+            new THREE.BoxGeometry(0.8, 0.65, 0.5),
+            new THREE.MeshStandardMaterial({ color: (r + c) % 2 === 0 ? 0xd97706 : 0x334155 })
+          );
+          book.position.set(-2.5 + c * 1.45, 0.72 + r * 1.15, -3.72);
+          group.add(book);
+        }
+      }
+
+      // 雙人L型建築繪圖長桌與雙螢幕
+      const longDesk = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 1.6), walnutMat);
+      longDesk.position.set(0.4, 1.65, -0.8);
+      longDesk.castShadow = true;
+      group.add(longDesk);
+
+      [-1.7, 2.5].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 1.4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        leg.position.set(lx, 0.8, -0.8);
+        group.add(leg);
+      });
+
+      const monitor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.08), new THREE.MeshBasicMaterial({ map: monitorTexture }));
+      monitor.position.set(0.4, 2.35, -1.1);
+      group.add(monitor);
+
+      // 建築模型展示台
+      const miniArch = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.1, 4), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+      miniArch.position.set(-2.6, 0.75, 1.8);
+      group.add(miniArch);
+
+      const char = createInteractiveCharacter({
+        name: "建築系助教林軒",
+        roleTag: "書房採光與收納顧問",
+        shirtColor: 0x0284c7,
+        pantsColor: 0x1e293b,
+        basePos: new THREE.Vector3(0.5, 0.2, 0.6),
+        parentGroup: group,
+        moduleIndex: 1
+      });
+      characters.push(char);
+    }
+
+    /**
+     * ============================================================================
+     * 7. 延伸模組 3：北歐木質生活起居室 (OFFSET: 0, 0, 16)
+     * ============================================================================
+     */
+    function buildLivingRoomModel(offset) {
+      const group = new THREE.Group();
+      group.position.copy(offset);
+      scene.add(group);
+
+      const wallTex = TextureFactory.createDiamondWallpaper('#f4f1ea', '#e3ded1', '#ffffff');
+      const floorTex = TextureFactory.createWoodPlankTexture('#ebd3b3');
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
+      const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65 });
+
+      const size = 9.0, wallH = 6.2, wallT = 0.22;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(size, 0.2, size), floorMat);
+      floor.position.y = 0.1;
+      floor.receiveShadow = true;
+      group.add(floor);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, size), wallMat);
+      leftWall.position.set(-size / 2, wallH / 2 + 0.1, 0);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(size, wallH, wallT), wallMat);
+      backWall.position.set(0, wallH / 2 + 0.1, -size / 2);
+      group.add(leftWall, backWall);
+
+      // 北歐鼠尾草綠布藝三人沙發
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x6b8e78, roughness: 0.85 });
+      const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.75, 1.75), sofaMat);
+      sofaBase.position.set(-0.6, 0.55, -2.6);
+      sofaBase.castShadow = true;
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.25, 0.42), sofaMat);
+      sofaBack.position.set(-0.6, 1.15, -3.3);
+      sofaBack.castShadow = true;
+      group.add(sofaBase, sofaBack);
+
+      // 圓形原木茶幾與幾何地毯
+      const rug = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.3, 2.3, 0.04, 36),
+        new THREE.MeshStandardMaterial({ color: 0xe7dcc8, roughness: 0.95 })
+      );
+      rug.position.set(-0.4, 0.22, 0.2);
+      group.add(rug);
+
+      const coffeeTable = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.15, 0.12, 28),
+        new THREE.MeshStandardMaterial({ color: 0xc89d6c, roughness: 0.6 })
+      );
+      coffeeTable.position.set(-0.4, 0.78, 0.2);
+      coffeeTable.castShadow = true;
+      group.add(coffeeTable);
+
+      // 落地弧形閱讀立燈
+      const standPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 12), new THREE.MeshStandardMaterial({ color: 0xd4af37 }));
+      standPole.position.set(-3.4, 1.9, -2.8);
+      const standHead = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd166, emissiveIntensity: 0.5 }));
+      standHead.position.set(-2.9, 3.6, -2.4);
+      group.add(standPole, standHead);
+
+      const char = createInteractiveCharacter({
+        name: "軟裝設計師若晴",
+        roleTag: "北歐起居圍合動線解說",
+        shirtColor: 0x10b981,
+        pantsColor: 0x44403c,
+        basePos: new THREE.Vector3(1.8, 0.2, 0.8),
+        parentGroup: group,
+        moduleIndex: 2
+      });
+      characters.push(char);
+    }
+
+    /**
+     * ============================================================================
+     * 8. 延伸模組 4：創意手作設計工作室 (OFFSET: 16, 0, 16)
+     * ============================================================================
+     */
+    function buildDesignWorkshopModel(offset) {
+      const group = new THREE.Group();
+      group.position.copy(offset);
+      scene.add(group);
+
+      const cardTex = TextureFactory.createCardboardTexture('#be9364');
+      const floorTex = TextureFactory.createWoodPlankTexture('#cfa577');
+      const wallMat = new THREE.MeshStandardMaterial({ map: cardTex, roughness: 0.85 });
+      const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65 });
+
+      const size = 9.0, wallH = 6.2, wallT = 0.22;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(size, 0.2, size), floorMat);
+      floor.position.y = 0.1;
+      floor.receiveShadow = true;
+      group.add(floor);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, size), wallMat);
+      leftWall.position.set(-size / 2, wallH / 2 + 0.1, 0);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(size, wallH, wallT), wallMat);
+      backWall.position.set(0, wallH / 2 + 0.1, -size / 2);
+      group.add(leftWall, backWall);
+
+      // 中央大型手作裁切工作島台
+      const island = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.55, 2.0), new THREE.MeshStandardMaterial({ color: 0x3f3a36, roughness: 0.7 }));
+      island.position.set(-0.2, 0.95, 0.2);
+      island.castShadow = true;
+      group.add(island);
+
+      // 綠色切割墊與微縮屋模型半成品
+      const cutMat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 1.4), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 }));
+      cutMat.position.set(-0.2, 1.74, 0.2);
+      group.add(cutMat);
+
+      const prototypeHouse = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+      prototypeHouse.position.set(-0.4, 2.1, 0.1);
+      group.add(prototypeHouse);
+
+      // 牆面工具洞洞板與色票展示牆
+      const paletteColors = [0xf59e0b, 0x10b981, 0x3b82f6, 0xec4899, 0x8b5cf6, 0xf97316];
+      paletteColors.forEach((col, i) => {
+        const swatch = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 0.08), new THREE.MeshStandardMaterial({ color: col }));
+        swatch.position.set(-2.6 + i * 0.9, 3.6, -4.3);
+        group.add(swatch);
+      });
+
+      const char = createInteractiveCharacter({
+        name: "工藝師阿哲",
+        roleTag: "瓦楞紙模型製作教學",
+        shirtColor: 0xec4899,
+        pantsColor: 0x27272a,
+        basePos: new THREE.Vector3(2.2, 0.2, 1.2),
+        parentGroup: group,
+        moduleIndex: 3
+      });
+      characters.push(char);
+    }
+
+    /**
+     * ============================================================================
+     * 9. 可互動 3D 設計師人物建構器 (支援走路、打字、揮手、點擊說話)
+     * ============================================================================
+     */
+    function createInteractiveCharacter({ name, roleTag, shirtColor, pantsColor, basePos, parentGroup, moduleIndex }) {
+      const root = new THREE.Group();
+      root.position.copy(basePos);
+      parentGroup.add(root);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf3c69f, roughness: 0.65 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x26211d, roughness: 0.8 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.8 });
+
+      // 雙腿
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.72, 0.18), pantsMat);
+      leftLeg.position.set(-0.12, 0.36, 0);
+      leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.72, 0.18), pantsMat);
+      rightLeg.position.set(0.12, 0.36, 0);
+      rightLeg.castShadow = true;
+
+      // 軀幹
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.68, 0.26), shirtMat);
+      torso.position.set(0, 1.04, 0);
+      torso.castShadow = true;
+
+      // 頭部與頭髮
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.62, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), skinMat);
+      head.castShadow = true;
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.16, 0.41), hairMat);
+      hair.position.y = 0.14;
+      // 設計師眼鏡框
+      const glasses = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.04), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+      glasses.position.set(0, 0.02, 0.2);
+      headGroup.add(head, hair, glasses);
+
+      // 左右手臂 (可揮手/打字擺動)
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.32, 1.32, 0);
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.14), shirtMat);
+      leftArm.position.y = -0.24;
+      leftArmPivot.add(leftArm);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.32, 1.32, 0);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.14), shirtMat);
+      rightArm.position.y = -0.24;
+      rightArmPivot.add(rightArm);
+
+      root.add(leftLeg, rightLeg, torso, headGroup, leftArmPivot, rightArmPivot);
+
+      const charData = {
+        name,
+        roleTag,
+        root,
+        headGroup,
+        leftLeg,
+        rightLeg,
+        leftArmPivot,
+        rightArmPivot,
+        basePos: basePos.clone(),
+        moduleIndex,
+        waveTimer: 0,
+        phase: Math.random() * Math.PI * 2
+      };
+
+      // 註冊人物點擊互動
+      [torso, head].forEach(mesh => {
+        registerInteractive(mesh, name, "點擊與設計師互動並聽取空間解說", () => {
+          charData.waveTimer = 2.5;
+          SoundEngine.playVoiceBlip();
+          const quotes = [
+            "這座 1:12 模型的黃金三角動線能讓小坪數臥室同時擁有睡眠、收納與工作機能！",
+            "牆面的暖米色菱格壁紙與金色飾條搭配黑色大掛鐘，是最經典的 60-30-10 配色示範。",
+            "點擊床頭檯燈或書桌抽屜，可以實際測試空間光影變化與收納深度喔！"
+          ];
+          const msg = quotes[Math.floor(Math.random() * quotes.length)];
+          showSpeechBubble(charData, msg);
+        });
+      });
+
+      return charData;
+    }
+
+    /**
+     * ============================================================================
+     * 10. 互動事件與 Raycaster 點擊偵測
+     * ============================================================================
+     */
+    function registerInteractive(mesh, title, hint, onClick) {
+      mesh.userData.interactive = true;
+      mesh.userData.title = title;
+      mesh.userData.hint = hint;
+      mesh.userData.onClick = onClick;
+      interactiveObjects.push(mesh);
+    }
+
+    function setupPointerInteractions() {
+      const dom = renderer.domElement;
+      let downX = 0, downY = 0;
+
+      dom.addEventListener('pointerdown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (dist > 6) return; // 拖曳旋轉不觸發點擊
+
+        const rect = dom.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(interactiveObjects, false);
+        if (hits.length > 0 && hits[0].object.userData.onClick) {
+          hits[0].object.userData.onClick();
+        }
+      });
+
+      // 桌面滑鼠懸停游標回饋
+      dom.addEventListener('pointermove', (e) => {
+        const rect = dom.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(interactiveObjects, false);
+        dom.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 11. UI 控制功能：模型切換、光影模式、抽屜、掛鐘快轉、教學與自動導覽
+     * ============================================================================
+     */
+    function selectRoomModule(idx) {
+      STATE.activeModule = idx;
+      const mod = ROOM_MODULES[idx];
+      STATE.cameraTargetPos.copy(mod.camPos);
+      STATE.cameraLookAt.copy(mod.lookAt);
+
+      // 更新導覽按鈕樣式
+      for (let i = 0; i < 5; i++) {
+        const btn = document.getElementById(`mod-btn-${i}`);
+        if (btn) btn.classList.toggle('active', i === idx);
+      }
+
+      // 更新儀表板指標
+      document.getElementById('metric-light').textContent = mod.metrics.light;
+      document.getElementById('metric-space').textContent = mod.metrics.space;
+      document.getElementById('metric-scale').textContent = mod.metrics.scale;
+      document.getElementById('metric-color').textContent = mod.metrics.color;
+
+      SoundEngine.playChime(idx);
+      showToast(`已切換至：${mod.name}`);
+
+      // 讓該空間人物揮手打招呼
+      const targetChar = characters.find(c => c.moduleIndex === (idx === 4 ? 0 : idx));
+      if (targetChar) {
+        targetChar.waveTimer = 2.0;
+        showSpeechBubble(targetChar, `歡迎來到「${mod.name}」！拖曳可 360° 檢視建築細節。`);
+      }
+    }
+
+    function resetPanoramaView() {
+      const mod = ROOM_MODULES[STATE.activeModule];
+      STATE.cameraTargetPos.copy(mod.camPos);
+      STATE.cameraLookAt.copy(mod.lookAt);
+      SoundEngine.playSwitch(true);
+      showToast("鏡頭已平滑回到全景視角");
+    }
+
+    function setLightingMode(mode) {
+      STATE.lightingMode = mode;
+      ['day', 'warm', 'studio'].forEach(m => {
+        const btn = document.getElementById(`light-${m}`);
+        if (btn) btn.classList.toggle('active', m === mode);
+      });
+
+      if (mode === 'day') {
+        scene.background.setHex(0x181614);
+        scene.fog.color.setHex(0x181614);
+        dirLight.color.setHex(0xfff1d6);
+        dirLight.intensity = 0.95;
+        hemiLight.intensity = 0.65;
+        bedroomLampLight.intensity = STATE.lampOn ? 1.35 : 0;
+        document.getElementById('metric-light').textContent = "3800K · 480 Lux (日間自然)";
+      } else if (mode === 'warm') {
+        scene.background.setHex(0x0d0b0a);
+        scene.fog.color.setHex(0x0d0b0a);
+        dirLight.color.setHex(0xffb86c);
+        dirLight.intensity = 0.25;
+        hemiLight.intensity = 0.25;
+        STATE.lampOn = true;
+        bedroomLampLight.intensity = 2.4;
+        document.getElementById('metric-light').textContent = "2700K · 210 Lux (溫馨夜燈)";
+      } else if (mode === 'studio') {
+        scene.background.setHex(0x1e2229);
+        scene.fog.color.setHex(0x1e2229);
+        dirLight.color.setHex(0xffffff);
+        dirLight.intensity = 1.25;
+        hemiLight.intensity = 0.85;
+        bedroomLampLight.intensity = 0.8;
+        document.getElementById('metric-light').textContent = "5200K · 680 Lux (設計白光)";
+      }
+
+      SoundEngine.playSwitch(true);
+    }
+
+    function toggleAllDrawers() {
+      STATE.drawersOpen = !STATE.drawersOpen;
+      SoundEngine.playDrawer();
+      showToast(STATE.drawersOpen ? "收納抽屜已平滑拉開（檢視內部深度）" : "收納抽屜已關閉");
+    }
+
+    function triggerClockBoost() {
+      STATE.clockSpeed = STATE.clockSpeed === 1 ? 180 : 1;
+      SoundEngine.playSwitch(STATE.clockSpeed > 1);
+      showToast(STATE.clockSpeed > 1 ? "掛鐘時間快轉模式啟動 (180x)" : "掛鐘恢復標準即時走動");
+    }
+
+    function interactCharacter() {
+      const targetIdx = STATE.activeModule === 4 ? 0 : STATE.activeModule;
+      const char = characters.find(c => c.moduleIndex === targetIdx) || characters[0];
+      char.waveTimer = 3.0;
+      SoundEngine.playVoiceBlip();
+      const stepData = TUTORIAL_STEPS[STATE.tutorialStep];
+      showSpeechBubble(char, stepData.bubble);
+    }
+
+    // 教學單元導覽
+    function goToTutorialStep(stepIdx) {
+      STATE.tutorialStep = (stepIdx + TUTORIAL_STEPS.length) % TUTORIAL_STEPS.length;
+      const data = TUTORIAL_STEPS[STATE.tutorialStep];
+
+      document.getElementById('tut-step-badge').textContent = `單元 ${STATE.tutorialStep + 1} / ${TUTORIAL_STEPS.length}`;
+      document.getElementById('tut-title').textContent = data.title;
+      document.getElementById('tut-desc').textContent = data.desc;
+
+      const tagsContainer = document.getElementById('tut-tags');
+      tagsContainer.innerHTML = data.tags.map(t =>
+        `<span class="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-amber-200 border border-stone-700">${t}</span>`
+      ).join('');
+
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById(`dot-${i}`);
+        if (dot) {
+          dot.className = i === STATE.tutorialStep
+            ? "w-4 h-2.5 rounded-full bg-amber-400 transition-all"
+            : "w-2.5 h-2.5 rounded-full bg-stone-600 transition-all";
+        }
+      }
+
+      // 同步切換模組與運鏡特寫
+      STATE.activeModule = data.module;
+      for (let i = 0; i < 5; i++) {
+        const btn = document.getElementById(`mod-btn-${i}`);
+        if (btn) btn.classList.toggle('active', i === data.module);
+      }
+      STATE.cameraTargetPos.copy(data.camOffset);
+      STATE.cameraLookAt.copy(data.lookOffset);
+
+      SoundEngine.playChime(STATE.tutorialStep);
+
+      const char = characters.find(c => c.moduleIndex === (data.module === 4 ? 0 : data.module)) || characters[0];
+      char.waveTimer = 2.6;
+      showSpeechBubble(char, data.bubble);
+    }
+
+    function nextTutorialStep() {
+      goToTutorialStep(STATE.tutorialStep + 1);
+    }
+
+    function prevTutorialStep() {
+      goToTutorialStep(STATE.tutorialStep - 1);
+    }
+
+    // 自動化播放導覽 (Auto-Play Tour)
+    function toggleAutoPlay(forceState) {
+      STATE.autoPlay = typeof forceState === 'boolean' ? forceState : !STATE.autoPlay;
+      const btn = document.getElementById('btn-autoplay');
+      const icon = document.getElementById('autoplay-icon');
+      const text = document.getElementById('autoplay-text');
+
+      if (STATE.autoPlay) {
+        btn.classList.add('active', 'pulse-gold');
+        icon.textContent = '⏸';
+        text.textContent = '導覽播放中';
+        STATE.autoPlayTimer = 0;
+        goToTutorialStep(STATE.tutorialStep);
+        showToast("已啟動自動化運鏡與教學語音導覽");
+      } else {
+        btn.classList.remove('active', 'pulse-gold');
+        icon.textContent = '▶';
+        text.textContent = '自動導覽';
+      }
+    }
+
+    function toggleTutorialCollapse() {
+      const body = document.getElementById('tutorial-body');
+      const btn = document.getElementById('btn-collapse-tut');
+      const isHidden = body.classList.toggle('hidden');
+      btn.textContent = isHidden ? '▲' : '▼';
+    }
+
+    function toggleMobileTools() {
+      document.getElementById('mobile-tools-modal').classList.toggle('hidden');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-msg');
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.style.opacity = '0';
+      }, 2400);
+    }
+
+    let activeBubbleChar = null;
+    let bubbleHideTimeout = null;
+    function showSpeechBubble(charData, text) {
+      activeBubbleChar = charData;
+      document.getElementById('bubble-role').textContent = charData.name;
+      document.getElementById('bubble-tag').textContent = charData.roleTag;
+      document.getElementById('bubble-text').textContent = text;
+      const bubble = document.getElementById('speech-bubble');
+      bubble.style.opacity = '1';
+
+      clearTimeout(bubbleHideTimeout);
+      bubbleHideTimeout = setTimeout(() => {
+        bubble.style.opacity = '0';
+        activeBubbleChar = null;
+      }, 4800);
+    }
+
+    /**
+     * ============================================================================
+     * 12. 動態更新 3D 電腦螢幕、懸浮儀表板與 HUD 波形圖
+     * ============================================================================
+     */
+    const hudCanvas = document.getElementById('hud-waveform-canvas');
+    const hudCtx = hudCanvas ? hudCanvas.getContext('2d') : null;
+
+    function updateDynamicDashboards(elapsed) {
+      // 1. 更新 3D 電腦螢幕 CanvasTexture
+      if (monitorCtx) {
+        const ctx = monitorCtx;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 512, 320);
+
+        // 頂部標題欄
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 512, 42);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('ARCH-CAD 3D 室內設計數據監控台', 18, 27);
+
+        // 動態長條圖 (照度、採光、通風、動線)
+        const bars = [
+          { label: '採光 Lux', val: 0.78 + Math.sin(elapsed * 2) * 0.05, col: '#38bdf8' },
+          { label: '動線效率', val: 0.89, col: '#34d399' },
+          { label: '人體工學', val: 0.96, col: '#fbbf24' },
+          { label: '材質永續', val: 0.84, col: '#f472b6' }
+        ];
+        bars.forEach((b, i) => {
+          const y = 72 + i * 54;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '15px sans-serif';
+          ctx.fillText(b.label, 22, y + 18);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(120, y, 310, 24);
+
+          ctx.fillStyle = b.col;
+          ctx.fillRect(120, y, 310 * b.val, 24);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`${Math.round(b.val * 100)}%`, 442, y + 18);
+        });
+
+        monitorTexture.needsUpdate = true;
+      }
+
+      // 2. 更新 3D 牆面懸浮全息設計圖紙板
+      if (floatingBoardCtx) {
+        const ctx = floatingBoardCtx;
+        ctx.fillStyle = 'rgba(18, 16, 14, 0.88)';
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.strokeStyle = '#d4af37';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(4, 4, 504, 248);
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('310 第五組臥室｜黃金三角與色彩比例尺', 20, 36);
+
+        // 60-30-10 色彩比例條
+        ctx.fillStyle = '#efe3be'; ctx.fillRect(20, 56, 280, 28);
+        ctx.fillStyle = '#b5895a'; ctx.fillRect(300, 56, 140, 28);
+        ctx.fillStyle = '#1e1e1e'; ctx.fillRect(440, 56, 50, 28);
+
+        // 動態雷達掃描圓
+        const cx = 110, cy = 172, r = 54;
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, r * 0.55, 0, Math.PI * 2); ctx.stroke();
+
+        const sweep = elapsed * 2.2;
+        ctx.strokeStyle = '#34d399';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(sweep) * r, cy + Math.sin(sweep) * r);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e7e5e4';
+        ctx.font = '15px sans-serif';
+        ctx.fillText('• 比例尺：1 : 12 實體建築模型', 195, 128);
+        ctx.fillText('• 材質：菱格壓紋紙 / 瓦楞紙 / 拼木', 195, 156);
+        ctx.fillText('• 動線：睡眠 → 收納 → 數位工作', 195, 184);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText('● 系統狀態：即時物理與音效同步中', 195, 214);
+
+        floatingBoardTexture.needsUpdate = true;
+      }
+
+      // 3. 更新左側 UI 波形分析圖
+      if (hudCtx) {
+        hudCtx.clearRect(0, 0, 260, 54);
+        hudCtx.strokeStyle = '#f59e0b';
+        hudCtx.lineWidth = 2;
+        hudCtx.beginPath();
+        for (let x = 0; x < 260; x += 4) {
+          const amp = STATE.autoPlay ? 14 : 8;
+          const y = 27 + Math.sin(x * 0.06 + elapsed * 4) * amp * Math.cos(x * 0.02 - elapsed * 2);
+          if (x === 0) hudCtx.moveTo(x, y);
+          else hudCtx.lineTo(x, y);
+        }
+        hudCtx.stroke();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 13. 主動畫迴圈 (掛鐘、抽屜、人物、自動導覽運鏡、人物氣泡投影)
+     * ============================================================================
+     */
+    const clock = new THREE.Clock();
+    let lastSecondInt = -1;
+    let lastHudUpdate = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. 掛鐘時間與指針運轉 + Tone.js 木質滴答音效
+      STATE.simTimeSeconds += dt * STATE.clockSpeed;
+      const totalSec = STATE.simTimeSeconds;
+      const currentSecInt = Math.floor(totalSec);
+      if (currentSecInt !== lastSecondInt) {
+        lastSecondInt = currentSecInt;
+        if (STATE.clockSpeed === 1) {
+          SoundEngine.playTick(currentSecInt % 2 === 0);
+        }
+        // 更新數位時鐘顯示
+        const hh = String(Math.floor((totalSec / 3600) % 24)).padStart(2, '0');
+        const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const ss = String(Math.floor(totalSec % 60)).padStart(2, '0');
+        const clockEl = document.getElementById('clock-digital');
+        if (clockEl) clockEl.textContent = `${hh}:${mm}:${ss}`;
+      }
+
+      const secAngle = -((totalSec % 60) / 60) * Math.PI * 2;
+      const minAngle = -(((totalSec / 60) % 60) / 60) * Math.PI * 2;
+      const hourAngle = -(((totalSec / 3600) % 12) / 12) * Math.PI * 2;
+      clockHands.forEach(ch => {
+        ch.secPivot.rotation.z = secAngle;
+        ch.minPivot.rotation.z = minAngle;
+        ch.hourPivot.rotation.z = hourAngle;
+      });
+
+      // 2. 抽屜平滑滑動動畫
+      animatedDrawers.forEach(d => {
+        const target = d.base + (STATE.drawersOpen ? d.openOffset : 0);
+        d.mesh.position[d.axis] += (target - d.mesh.position[d.axis]) * 0.12;
+      });
+
+      // 3. 3D 設計師人物生動動作 (巡檢走動、揮手互動、面向鏡頭)
+      characters.forEach((c, idx) => {
+        if (c.waveTimer > 0) {
+          c.waveTimer -= dt;
+          // 揮手打招呼
+          c.rightArmPivot.rotation.z = Math.PI - 0.4 + Math.sin(elapsed * 14) * 0.35;
+          c.leftArmPivot.rotation.z = 0.1;
+          c.headGroup.rotation.y = Math.sin(elapsed * 5) * 0.25;
+        } else {
+          // 空間內自然巡檢微幅走動與擺臂
+          const walkT = elapsed * 1.4 + c.phase;
+          c.root.position.x = c.basePos.x + Math.sin(walkT) * 0.65;
+          c.root.position.z = c.basePos.z + Math.cos(walkT * 0.8) * 0.55;
+          c.root.rotation.y = Math.atan2(Math.cos(walkT) * 0.65, -Math.sin(walkT * 0.8) * 0.55);
+
+          c.leftLeg.rotation.x = Math.sin(elapsed * 5 + idx) * 0.28;
+          c.rightLeg.rotation.x = -Math.sin(elapsed * 5 + idx) * 0.28;
+          c.leftArmPivot.rotation.x = -Math.sin(elapsed * 5 + idx) * 0.25;
+          c.rightArmPivot.rotation.x = Math.sin(elapsed * 5 + idx) * 0.25;
+          c.rightArmPivot.rotation.z = 0;
+        }
+      });
+
+      // 4. 自動導覽模式 (Auto-Play Tour)
+      if (STATE.autoPlay) {
+        STATE.autoPlayTimer += dt;
+        // 鏡頭緩慢環繞微動，增添電影級運鏡感
+        const orbitAngle = Math.sin(elapsed * 0.35) * 0.18;
+        const baseCam = TUTORIAL_STEPS[STATE.tutorialStep].camOffset;
+        const look = TUTORIAL_STEPS[STATE.tutorialStep].lookOffset;
+        const dx = baseCam.x - look.x;
+        const dz = baseCam.z - look.z;
+        STATE.cameraTargetPos.x = look.x + dx * Math.cos(orbitAngle) - dz * Math.sin(orbitAngle);
+        STATE.cameraTargetPos.z = look.z + dx * Math.sin(orbitAngle) + dz * Math.cos(orbitAngle);
+
+        // 每 7.5 秒自動推進至下一個教學單元
+        if (STATE.autoPlayTimer > 7.5) {
+          STATE.autoPlayTimer = 0;
+          nextTutorialStep();
+        }
+      }
+
+      // 5. 平滑鏡頭過渡 (僅在非手動拖曳時執行Lerp)
+      if (!STATE.isUserInteracting) {
+        camera.position.lerp(STATE.cameraTargetPos, 0.055);
+        controls.target.lerp(STATE.cameraLookAt, 0.07);
+      }
+
+      controls.update();
+
+      // 6. 同步 3D 人物對話氣泡螢幕投影座標
+      if (activeBubbleChar) {
+        const worldPos = new THREE.Vector3();
+        activeBubbleChar.headGroup.getWorldPosition(worldPos);
+        worldPos.y += 0.55;
+        worldPos.project(camera);
+
+        const bubble = document.getElementById('speech-bubble');
+        if (worldPos.z < 1) {
+          const sx = (worldPos.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-worldPos.y * 0.5 + 0.5) * window.innerHeight;
+          bubble.style.left = `${Math.max(140, Math.min(window.innerWidth - 140, sx))}px`;
+          bubble.style.top = `${Math.max(90, sy)}px`;
+        }
+      }
+
+      // 7. 定期更新動態 3D 螢幕儀表板 (約 12 FPS 節省效能)
+      if (elapsed - lastHudUpdate > 0.08) {
+        lastHudUpdate = elapsed;
+        updateDynamicDashboards(elapsed);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // 啟動應用程式
+    window.onload = function () {
+      initThree();
+      goToTutorialStep(0);
+      animate();
+    };
+  </script>
+</body>
+</html>
